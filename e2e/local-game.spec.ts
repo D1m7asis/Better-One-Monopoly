@@ -49,6 +49,111 @@ test("starts a two-player local game and rolls dice", async ({ page }) => {
   expect(runtimeErrors).toEqual([]);
 });
 
+test("adds a bot that takes its own turn after the human", async ({ page }) => {
+  await openSetup(page);
+  await page.getByRole("slider", { name: "Количество ботов" }).fill("1");
+  await expect(page.getByText("Бот Борис").first()).toBeVisible();
+  await page.getByRole("button", { name: /играть локально/i }).click();
+  await expect(page.getByText("Бот Борис · Бот")).toBeVisible();
+  await page.evaluate(() => {
+    const values = [0, 1, 0, 1];
+    const original = crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues = ((array: Uint32Array) => {
+      if (values.length > 0) {
+        array[0] = values.shift()!;
+        return array;
+      }
+      return original(array);
+    }) as typeof crypto.getRandomValues;
+  });
+  await page.getByRole("button", { name: /бросить кубики/i }).click();
+  await page.getByRole("button", { name: /^купить за/i }).click();
+  await page.getByRole("button", { name: /завершить ход/i }).click();
+  await expect(page.locator(".event-log")).toContainText("Бот Борис выбросил", {
+    timeout: 15_000,
+  });
+  await expect(page.getByRole("button", { name: "Я на месте" })).toBeVisible({
+    timeout: 15_000,
+  });
+});
+
+test("selects the balanced dice mode before starting a game", async ({
+  page,
+}) => {
+  await openSetup(page);
+  await page.getByRole("button", { name: /щадящий/i }).click();
+  await expect(page.getByRole("button", { name: /щадящий/i })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByRole("button", { name: /играть локально/i }).click();
+  await expect(page.getByText("⚖️ Щадящие кубики")).toBeVisible();
+});
+
+test("starts a network room with one host and a bot seat", async ({ page }) => {
+  await openSetup(page);
+  await page.getByRole("button", { name: /по сети P2P/i }).click();
+  await page.getByRole("slider", { name: "Количество ботов" }).fill("1");
+  await page.getByRole("button", { name: "Создать комнату" }).click();
+  await expect(
+    page.getByRole("button", { name: "Начать сетевую игру" }),
+  ).toBeEnabled();
+  await expect(page.locator(".room-roster")).toContainText("Бот Борис");
+  await page.getByRole("button", { name: "Начать сетевую игру" }).click();
+  await expect(page.getByLabel("Игровое поле")).toBeVisible();
+  await expect(page.getByText("Бот Борис · Бот")).toBeVisible();
+  await expect(page.getByText(/P2P-хост/)).toBeVisible();
+  await page.evaluate(() => {
+    const values = [0, 1, 0, 1];
+    const original = crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues = ((array: Uint32Array) => {
+      if (values.length > 0) {
+        array[0] = values.shift()!;
+        return array;
+      }
+      return original(array);
+    }) as typeof crypto.getRandomValues;
+  });
+  await page.getByRole("button", { name: /бросить кубики/i }).click();
+  await page.getByRole("button", { name: /^купить за/i }).click();
+  await page.getByRole("button", { name: /завершить ход/i }).click();
+  await expect(page.locator(".event-log")).toContainText("Бот Борис выбросил", {
+    timeout: 15_000,
+  });
+});
+
+test("shares a bot seat with a joined P2P guest", async ({ browser, page }) => {
+  await openSetup(page);
+  await page.getByRole("button", { name: /по сети P2P/i }).click();
+  await page.getByRole("slider", { name: "Количество игроков" }).fill("3");
+  await page.getByRole("slider", { name: "Количество ботов" }).fill("1");
+  await page.getByRole("button", { name: /щадящий/i }).click();
+  await page.getByRole("button", { name: "Создать комнату" }).click();
+  const code = (await page.locator(".room-code strong").textContent())?.trim();
+  expect(code).toMatch(/^[A-F0-9]{8}$/);
+
+  const guest = await browser.newPage();
+  try {
+    await openSetup(guest, "/", "Тестовый гость");
+    await guest.getByRole("button", { name: /по сети P2P/i }).click();
+    await guest.getByLabel("Код приглашения").fill(code!);
+    await guest.getByRole("button", { name: "Войти по коду" }).click();
+    await expect(
+      page.getByRole("button", { name: "Начать сетевую игру" }),
+    ).toBeEnabled({
+      timeout: 15_000,
+    });
+    await page.getByRole("button", { name: "Начать сетевую игру" }).click();
+    await expect(guest.getByLabel("Игровое поле")).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(guest.getByText("Бот Борис · Бот")).toBeVisible();
+    await expect(guest.getByText("⚖️ Щадящие кубики")).toBeVisible();
+  } finally {
+    await guest.close();
+  }
+});
+
 test("chooses a profile before setup and can randomize the placeholder", async ({
   page,
 }) => {

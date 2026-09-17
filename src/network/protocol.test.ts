@@ -65,4 +65,43 @@ describe("network protocol", () => {
       ),
     ).toThrow();
   });
+
+  it("preserves bot seats in a host snapshot", () => {
+    const state = createGame(defaultConfig(2, "full"), [
+      { id: "host", name: "Хост", token: "🐸", color: "#f00" },
+      {
+        id: "bot-1",
+        name: "Бот Борис",
+        token: "🤖",
+        color: "#00f",
+        isBot: true,
+      },
+    ]);
+    const message = parseChannelMessage(
+      JSON.stringify({ type: "state", state, events: [] }),
+    );
+    expect(message.type).toBe("state");
+    if (message.type === "state")
+      expect(message.state.players[1].isBot).toBe(true);
+  });
+
+  it("accepts the balanced dice setting and rejects unknown modes", () => {
+    const state = createGame(defaultConfig(2, "full", 30, 90, "balanced"), [
+      { id: "p1", name: "Кекыч", token: "🐸", color: "#f00" },
+      { id: "p2", name: "Жмых", token: "🦆", color: "#00f" },
+    ]);
+    const payload = { type: "state", state, events: [] };
+    expect(parseChannelMessage(JSON.stringify(payload)).type).toBe("state");
+    expect(() =>
+      parseChannelMessage(
+        JSON.stringify({
+          ...payload,
+          state: {
+            ...state,
+            config: { ...state.config, randomMode: "rigged" },
+          },
+        }),
+      ),
+    ).toThrow();
+  });
 });

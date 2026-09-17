@@ -284,7 +284,15 @@ export class HostP2PTransport extends BaseP2PTransport {
         else if (retryReady && existing?.connectionState === "disconnected")
           await this.createConnection(guest.id);
       }
-      if (guests.length === 0) this.setStatus("connecting", "Ждём друзей.");
+      if (guests.length === 0) {
+        const botsOnly = this.game.players.every(
+          (player) => player.id === this.credentials.peerId || player.isBot,
+        );
+        this.setStatus(
+          botsOnly ? "connected" : "connecting",
+          botsOnly ? undefined : "Ждём друзей.",
+        );
+      }
     } catch (error) {
       this.setStatus(
         "reconnecting",

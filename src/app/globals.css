@@ -583,6 +583,12 @@ button {
 .round-pill span {
   color: #77737e;
 }
+.random-mode-hint {
+  margin: -7px 0 14px;
+  color: #a9a4b1;
+  font-size: calc(0.65rem * var(--text-scale));
+  font-weight: 750;
+}
 .player-list {
   display: grid;
   gap: 9px;
@@ -1720,6 +1726,42 @@ button {
   border: 1px solid var(--line);
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.5);
+}
+.player-inputs .bot-slot {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 46px;
+  padding: 0 10px;
+  border: 1px solid #b8c77b;
+  border-radius: 12px;
+  background: #eef4d7;
+  color: #424d27;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+.bot-count-control {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 13px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.48);
+}
+.bot-count-control input {
+  flex: 1;
+  accent-color: var(--hot);
+}
+.bot-count-control span,
+.setup-note {
+  color: #6f6b74;
+  font-size: 0.72rem;
+  font-weight: 750;
+}
+.setup-note {
+  display: block;
+  margin-top: 6px;
 }
 .player-inputs label:focus-within,
 .name-field input:focus {

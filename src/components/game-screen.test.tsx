@@ -134,3 +134,45 @@ describe("GameScreen board ownership", () => {
     ).toHaveLength(1);
   });
 });
+
+describe("GameScreen bot controls", () => {
+  it("does not offer human controls for a bot trade response", () => {
+    const game = createGame(defaultConfig(2, "full"), [
+      players[0],
+      { ...players[1], isBot: true },
+    ]);
+    game.tradeWindow = {
+      initiatorId: "p1",
+      stage: "awaiting-response",
+      deadlineAt: Date.now() + 60_000,
+      resumeRemainingMs: 10_000,
+    };
+    game.pendingTrade = {
+      id: "trade-bot",
+      fromPlayerId: "p1",
+      toPlayerId: "p2",
+      offeredCash: 100,
+      requestedCash: 0,
+      offeredTileIds: [],
+      requestedTileIds: [],
+    };
+    render(
+      <GameScreen
+        game={game}
+        events={[]}
+        session={{
+          transport: new LocalTransport(game),
+          selfPlayerId: "p1",
+          local: true,
+          role: "local",
+        }}
+        error={null}
+        setError={() => undefined}
+        onLeave={() => undefined}
+      />,
+    );
+    expect(
+      screen.queryByRole("button", { name: "По рукам" }),
+    ).not.toBeInTheDocument();
+  });
+});

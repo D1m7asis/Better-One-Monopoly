@@ -1,6 +1,7 @@
 export const GAME_SCHEMA_VERSION = 1 as const;
 
 export type GameMode = "full" | "quick";
+export type RandomMode = "classic" | "balanced";
 export type PlayerCount = 2 | 3 | 4 | 5 | 6;
 export type GamePhase =
   | "awaiting-roll"
@@ -58,6 +59,7 @@ export interface GameConfig {
   startingCash: number;
   passStartReward: number;
   turnDurationSeconds?: 60 | 90 | 120 | null;
+  randomMode?: RandomMode;
 }
 
 export interface PlayerSetup {
@@ -65,6 +67,7 @@ export interface PlayerSetup {
   name: string;
   token: string;
   color: string;
+  isBot?: boolean;
 }
 
 export interface Player extends PlayerSetup {

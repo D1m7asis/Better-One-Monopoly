@@ -7,6 +7,13 @@ import type { GameConfig, GameState, PlayerSetup } from "@/game/types";
 import type { PublicPeer, RoomCredentials } from "@/network/webrtc-transport";
 
 const TOKENS = ["🐸", "🦆", "🛵", "🦝", "🦊", "🐙"];
+const BOT_NAMES = [
+  "Бот Борис",
+  "Кибер Скуф",
+  "Лорд Алгоритм",
+  "Байт-Банкрот",
+  "Робо Кекыч",
+];
 const COLORS = [
   "#fe5d73",
   "#58b9ff",
@@ -45,13 +52,15 @@ const NICKNAME_PRESETS = [
 interface RoomResponse {
   room: {
     id: string;
-    maxPlayers: 2 | 3 | 4 | 5 | 6;
+    maxPlayers: 1 | 2 | 3 | 4 | 5 | 6;
     peers: PublicPeer[];
     expiresAt: number;
   };
   inviteToken: string;
   peerId: string;
   peerToken: string;
+  botCount?: number;
+  totalPlayers?: 2 | 3 | 4 | 5 | 6;
 }
 
 interface SavedGuest {
@@ -76,12 +85,17 @@ interface GameLobbyProps {
   onStartGuest(credentials: RoomCredentials, hostId: string): void;
 }
 
-const makePlayers = (names: string[], ids?: string[]): PlayerSetup[] =>
+const makePlayers = (
+  names: string[],
+  ids?: string[],
+  botCount = 0,
+): PlayerSetup[] =>
   names.map((name, index) => ({
     id: ids?.[index] ?? `local-${index + 1}`,
     name: name.trim() || `Игрок ${index + 1}`,
     token: TOKENS[index],
     color: COLORS[index],
+    isBot: index >= names.length - botCount,
   }));
 
 async function jsonRequest<T>(url: string, init?: RequestInit): Promise<T> {
@@ -101,7 +115,12 @@ export function GameLobby({
 }: GameLobbyProps) {
   const [kind, setKind] = useState<"local" | "online">("local");
   const [players, setPlayers] = useState<2 | 3 | 4 | 5 | 6>(2);
+  const [botCount, setBotCount] = useState(0);
+  const humanCount = players - botCount;
   const [mode, setMode] = useState<"full" | "quick">("full");
+  const [randomMode, setRandomMode] = useState<"classic" | "balanced">(
+    "classic",
+  );
   const [roundLimit, setRoundLimit] = useState<20 | 30 | 40>(30);
   const [turnDuration, setTurnDuration] = useState<60 | 90 | 120 | null>(90);
   const [names, setNames] = useState([
@@ -178,7 +197,11 @@ export function GameLobby({
         const game = gameId ? await loadGame(gameId) : null;
         if (!stopped) {
           setKind("online");
-          setPlayers(room.room.maxPlayers);
+          setPlayers(
+            room.totalPlayers ??
+              (Math.max(2, room.room.maxPlayers) as 2 | 3 | 4 | 5 | 6),
+          );
+          setBotCount(room.botCount ?? 0);
           setHostRoom(room);
           setRoomPeers(room.room.peers);
           setHostSavedGame(game);
@@ -227,7 +250,8 @@ export function GameLobby({
     setNames((current) =>
       current.map((name, position) => (position === index ? value : name)),
     );
-  const config = () => defaultConfig(players, mode, roundLimit, turnDuration);
+  const config = () =>
+    defaultConfig(players, mode, roundLimit, turnDuration, randomMode);
 
   const createOnlineRoom = async () => {
     setBusy(true);
@@ -236,13 +260,14 @@ export function GameLobby({
       const result = await jsonRequest<RoomResponse>("/api/rooms", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ hostName: onlineName, maxPlayers: players }),
+        body: JSON.stringify({ hostName: onlineName, maxPlayers: humanCount }),
       });
-      setHostRoom(result);
+      const configuredRoom = { ...result, botCount, totalPlayers: players };
+      setHostRoom(configuredRoom);
       setRoomPeers(result.room.peers);
       sessionStorage.setItem(
         `kalost-host-${result.room.id}`,
-        JSON.stringify(result),
+        JSON.stringify(configuredRoom),
       );
       const url = new URL(window.location.href);
       url.search = "";
@@ -319,10 +344,14 @@ export function GameLobby({
   };
 
   const launchHost = () => {
-    if (!hostRoom || roomPeers.length !== players) return;
+    if (!hostRoom || roomPeers.length !== humanCount) return;
     const setups = makePlayers(
-      roomPeers.map((peer) => peer.name),
-      roomPeers.map((peer) => peer.id),
+      [...roomPeers.map((peer) => peer.name), ...BOT_NAMES.slice(0, botCount)],
+      [
+        ...roomPeers.map((peer) => peer.id),
+        ...Array.from({ length: botCount }, (_, index) => `bot-${index + 1}`),
+      ],
+      botCount,
     );
     onStartHost(config(), setups, {
       roomId: hostRoom.room.id,
@@ -498,11 +527,13 @@ export function GameLobby({
                       step="1"
                       value={players}
                       aria-label="Количество игроков"
-                      onChange={(event) =>
-                        setPlayers(
-                          Number(event.target.value) as 2 | 3 | 4 | 5 | 6,
-                        )
-                      }
+                      disabled={kind === "online" && Boolean(hostRoom)}
+                      onChange={(event) => {
+                        const count = Number(event.target.value) as
+                          2 | 3 | 4 | 5 | 6;
+                        setPlayers(count);
+                        setBotCount((current) => Math.min(current, count - 1));
+                      }}
                       style={
                         {
                           "--slider-progress": `${((players - 2) / 4) * 100}%`,
@@ -520,6 +551,33 @@ export function GameLobby({
                       ))}
                     </div>
                   </div>
+                </div>
+                <div className="setup-block">
+                  <span className="setup-label">ИИ-соперников: {botCount}</span>
+                  <div className="bot-count-control">
+                    <input
+                      type="range"
+                      min="0"
+                      max={players - 1}
+                      value={botCount}
+                      aria-label="Количество ботов"
+                      disabled={kind === "online" && Boolean(hostRoom)}
+                      onChange={(event) =>
+                        setBotCount(Number(event.target.value))
+                      }
+                    />
+                    <span>
+                      🤖{" "}
+                      {botCount
+                        ? `Людей: ${humanCount} · Ботов: ${botCount}`
+                        : "Только люди"}
+                    </span>
+                  </div>
+                  {kind === "online" && hostRoom && (
+                    <small className="setup-note">
+                      Состав комнаты зафиксирован после создания.
+                    </small>
+                  )}
                 </div>
                 <div className="setup-block">
                   <span className="setup-label">Режим</span>
@@ -574,6 +632,38 @@ export function GameLobby({
                     ))}
                   </div>
                 </div>
+                <div className="setup-block">
+                  <span className="setup-label">Как работают кубики</span>
+                  <div className="mode-grid">
+                    <button
+                      className={
+                        randomMode === "classic"
+                          ? "mode-card active"
+                          : "mode-card"
+                      }
+                      aria-pressed={randomMode === "classic"}
+                      onClick={() => setRandomMode("classic")}
+                    >
+                      <strong>🎲 Классический</strong>
+                      <span>Две независимые кости, без подсказок судьбы.</span>
+                    </button>
+                    <button
+                      className={
+                        randomMode === "balanced"
+                          ? "mode-card active"
+                          : "mode-card"
+                      }
+                      aria-pressed={randomMode === "balanced"}
+                      onClick={() => setRandomMode("balanced")}
+                    >
+                      <strong>⚖️ Щадящий</strong>
+                      <span>
+                        Больше шансов на покупку, меньше — на мгновенный долг.
+                        Без гарантий.
+                      </span>
+                    </button>
+                  </div>
+                </div>
               </>
             ) : null}
 
@@ -602,24 +692,41 @@ export function GameLobby({
                   </div>
                 )}
                 <div className="player-inputs">
-                  {Array.from({ length: players }, (_, index) => (
-                    <label key={index}>
-                      <span>{TOKENS[index]}</span>
-                      <input
-                        value={names[index]}
-                        maxLength={20}
-                        onChange={(event) =>
-                          updateName(index, event.target.value)
-                        }
-                        aria-label={`Имя игрока ${index + 1}`}
-                      />
-                    </label>
-                  ))}
+                  {Array.from({ length: players }, (_, index) =>
+                    index < humanCount ? (
+                      <label key={index}>
+                        <span>{TOKENS[index]}</span>
+                        <input
+                          value={names[index]}
+                          maxLength={20}
+                          onChange={(event) =>
+                            updateName(index, event.target.value)
+                          }
+                          aria-label={`Имя игрока ${index + 1}`}
+                        />
+                      </label>
+                    ) : (
+                      <div className="bot-slot" key={index}>
+                        <span>{TOKENS[index]}</span> 🤖{" "}
+                        {BOT_NAMES[index - humanCount]}
+                      </div>
+                    ),
+                  )}
                 </div>
                 <button
                   className="primary-button"
                   onClick={() =>
-                    onStartLocal(config(), makePlayers(names.slice(0, players)))
+                    onStartLocal(
+                      config(),
+                      makePlayers(
+                        [
+                          ...names.slice(0, humanCount),
+                          ...BOT_NAMES.slice(0, botCount),
+                        ],
+                        undefined,
+                        botCount,
+                      ),
+                    )
                   }
                 >
                   Играть локально <span>→</span>
@@ -685,10 +792,18 @@ export function GameLobby({
                 <div className="room-roster">
                   {Array.from({ length: players }, (_, index) => {
                     const peer = roomPeers[index];
+                    const botName =
+                      index >= humanCount
+                        ? BOT_NAMES[index - humanCount]
+                        : null;
                     return (
-                      <div className={peer ? "filled" : ""} key={index}>
+                      <div
+                        className={peer || botName ? "filled" : ""}
+                        key={index}
+                      >
                         <span>{TOKENS[index]}</span>
-                        {peer?.name ?? "Ждём игрока…"}
+                        {peer?.name ??
+                          (botName ? `🤖 ${botName}` : "Ждём игрока…")}
                       </div>
                     );
                   })}
@@ -700,12 +815,12 @@ export function GameLobby({
                 )}
                 <button
                   className="primary-button"
-                  disabled={roomPeers.length !== players}
+                  disabled={roomPeers.length !== humanCount}
                   onClick={launchHost}
                 >
-                  {roomPeers.length === players
+                  {roomPeers.length === humanCount
                     ? "Начать сетевую игру"
-                    : `Ждём: ${roomPeers.length}/${players}`}
+                    : `Игроков: ${roomPeers.length}/${humanCount}`}
                 </button>
               </div>
             ) : (

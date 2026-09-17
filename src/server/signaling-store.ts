@@ -11,7 +11,7 @@ export interface RoomPeer {
 export interface SignalRoom {
   id: string;
   inviteToken: string;
-  maxPlayers: 2 | 3 | 4 | 5 | 6;
+  maxPlayers: 1 | 2 | 3 | 4 | 5 | 6;
   peers: RoomPeer[];
   createdAt: number;
   expiresAt: number;

@@ -9,6 +9,7 @@ import {
   defaultConfig,
   EngineError,
 } from "./engine";
+import { seededRandom } from "./random";
 import type {
   GameCommand,
   GameState,
@@ -57,6 +58,73 @@ describe("board content", () => {
 });
 
 describe("game engine", () => {
+  it("keeps classic dice independent and compatible with old saved games", () => {
+    const state = createGame(defaultConfig(2, "full"), setups, queueRandom());
+    expect(state.config.randomMode).toBe("classic");
+    delete state.config.randomMode;
+    const result = applyGameCommand(
+      state,
+      command(state, "p1", "roll"),
+      queueRandom(1, 2),
+    );
+    expect(result.state.lastDice).toEqual([1, 2]);
+  });
+
+  it("strongly favors a reachable, affordable last unowned asset for either player", () => {
+    for (const [activeIndex, ownerId] of [
+      [0, "p2"],
+      [1, "p1"],
+    ] as const) {
+      const state = createGame(
+        defaultConfig(2, "full", 30, 90, "balanced"),
+        setups,
+        queueRandom(),
+      );
+      state.activePlayerIndex = activeIndex;
+      state.players[activeIndex].position = 38;
+      Object.values(state.assets).forEach((asset) => {
+        asset.ownerId = ownerId;
+      });
+      state.assets["garage-stream"].ownerId = null;
+      const rng = seededRandom(42);
+      let opportunities = 0;
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        const result = applyGameCommand(
+          state,
+          command(state, state.players[activeIndex].id, "roll"),
+          rng,
+        );
+        if (result.state.pendingPurchase?.tileId === "garage-stream")
+          opportunities += 1;
+        expect(
+          result.state.lastDice?.every((die) => die >= 1 && die <= 6),
+        ).toBe(true);
+      }
+      expect(opportunities).toBeGreaterThanOrEqual(35);
+    }
+  });
+
+  it("makes immediately bankrupting rent rare for a cash-poor player", () => {
+    const state = createGame(
+      defaultConfig(2, "full", 30, 90, "balanced"),
+      setups,
+      queueRandom(),
+    );
+    state.players[0].cash = 20;
+    Object.values(state.assets).forEach((asset) => {
+      asset.ownerId = "p2";
+    });
+    state.assets["shawarma-hub"].buildings = 5;
+    const rng = seededRandom(17);
+    let fatalRent = 0;
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      const result = applyGameCommand(state, command(state, "p1", "roll"), rng);
+      const dice = result.state.lastDice!;
+      if (dice[0] + dice[1] === 3) fatalRent += 1;
+    }
+    expect(fatalRent).toBeLessThanOrEqual(1);
+  });
+
   it("starts a fresh timer when the decision passes to another player", () => {
     vi.useFakeTimers();
     try {

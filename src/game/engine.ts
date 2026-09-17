@@ -338,6 +338,7 @@ export const defaultConfig = (
   mode: "full" | "quick",
   roundLimit: 20 | 30 | 40 = 30,
   turnDurationSeconds: 60 | 90 | 120 | null = 90,
+  randomMode: "classic" | "balanced" = "classic",
 ): GameConfig => ({
   schemaVersion: GAME_SCHEMA_VERSION,
   mode,
@@ -346,6 +347,7 @@ export const defaultConfig = (
   startingCash: 1500,
   passStartReward: 200,
   turnDurationSeconds,
+  randomMode,
 });
 
 export function createGame(
@@ -573,6 +575,72 @@ const resolveDebtIfPaid = (state: GameState) => {
   }
 };
 
+const chooseBalancedDice = (
+  state: GameState,
+  playerId: string,
+  rng: RandomSource,
+): [number, number] => {
+  const player = playerById(state, playerId);
+  const assets = Object.values(state.assets);
+  const ownedShare =
+    assets.filter((asset) => asset.ownerId !== null).length / assets.length;
+  const outcomes: { dice: [number, number]; weight: number }[] = [];
+  let totalWeight = 0;
+
+  for (let first = 1; first <= 6; first += 1) {
+    for (let second = 1; second <= 6; second += 1) {
+      let die = 0;
+      const previewRng: RandomSource = {
+        int: () => (die++ === 0 ? first : second),
+        shuffle: <T>(items: readonly T[]) => [...items],
+      };
+      const preview = applyGameCommand(
+        { ...state, config: { ...state.config, randomMode: "classic" } },
+        {
+          type: "roll",
+          commandId: crypto.randomUUID(),
+          playerId,
+          expectedRevision: state.revision,
+        },
+        previewRng,
+      ).state;
+      const after = playerById(preview, playerId);
+      const cashDelta = after.cash - player.cash;
+      // All 36 pairs stay possible; this mode only changes their odds.
+      let weight = 100;
+
+      if (preview.phase === "debt" || after.cash < 0) {
+        weight = 1;
+      } else if (cashDelta < 0 && after.cash < 150) {
+        weight = 3;
+      } else if (cashDelta < 0 && after.cash < 300) {
+        weight = 15;
+      } else if (preview.pendingPurchase?.playerId === playerId) {
+        const price = BOARD.find(
+          (tile) => tile.id === preview.pendingPurchase?.tileId,
+        )?.price;
+        if (price !== undefined && after.cash - price >= 100) {
+          const scarcity = Math.max(0, (ownedShare - 0.65) / 0.35);
+          weight = 250 + Math.round(200_000 * scarcity ** 3);
+        }
+      } else if (cashDelta > 0 && player.cash < 300) {
+        weight = 150;
+      }
+
+      outcomes.push({ dice: [first, second], weight });
+      totalWeight += weight;
+    }
+  }
+
+  const ticket = rng.int(1, totalWeight);
+  let cumulative = 0;
+  for (const outcome of outcomes) {
+    cumulative += outcome.weight;
+    if (ticket <= cumulative) return outcome.dice;
+  }
+  return outcomes[outcomes.length - 1].dice;
+};
+
 export function applyGameCommand(
   state: GameState,
   command: GameCommand,
@@ -623,7 +691,10 @@ export function applyGameCommand(
       if (next.phase !== "awaiting-roll")
         fail("INVALID_PHASE", "Сейчас нельзя бросать кубики.");
       const player = activePlayer(next);
-      const dice: [number, number] = [rng.int(1, 6), rng.int(1, 6)];
+      const dice: [number, number] =
+        state.config.randomMode === "balanced"
+          ? chooseBalancedDice(state, command.playerId, rng)
+          : [rng.int(1, 6), rng.int(1, 6)];
       const isDouble = dice[0] === dice[1];
       next.lastDice = dice;
       next.decisionDeadlineAt = null;

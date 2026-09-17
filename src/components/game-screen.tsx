@@ -21,6 +21,7 @@ interface GameScreenProps {
   error: string | null;
   setError(value: string | null): void;
   onLeave(): void;
+  onMovementComplete?(revision: number): void;
 }
 
 type CommandPayload = {
@@ -304,6 +305,7 @@ export function GameScreen({
   error,
   setError,
   onLeave,
+  onMovementComplete,
 }: GameScreenProps) {
   const active = game.players[game.activePlayerIndex];
   const reducedMotion = useReducedMotion();
@@ -320,7 +322,8 @@ export function GameScreen({
             ? game.pendingDebt?.playerId
             : active.id;
   const actor = game.players.find((player) => player.id === actorId) ?? active;
-  const canAct = session.local || actor.id === session.selfPlayerId;
+  const canAct =
+    !actor.isBot && (session.local || actor.id === session.selfPlayerId);
   const [selectedTileId, setSelectedTileId] = useState(
     active.position === 0 ? BOARD[1].id : BOARD[active.position].id,
   );
@@ -451,7 +454,8 @@ export function GameScreen({
     const key = `${game.id}:${game.round}:${game.activePlayerIndex}`;
     if (announcedTurn.current === key) return;
     announcedTurn.current = key;
-    const isMine = session.local || actor.id === session.selfPlayerId;
+    const isMine =
+      !actor.isBot && (session.local || actor.id === session.selfPlayerId);
     if (!isMine || !settings.sound || !settings.turnAlert) return;
     const audio = turnAudio.current;
     if (!audio) return;
@@ -460,6 +464,7 @@ export function GameScreen({
     void audio.play().catch(() => undefined);
   }, [
     actor.id,
+    actor.isBot,
     game.activePlayerIndex,
     game.id,
     game.round,
@@ -480,7 +485,11 @@ export function GameScreen({
 
   useEffect(() => {
     const turn = events.find((event) => event.type === "turn-changed");
-    if (session.local && turn?.type === "turn-changed")
+    if (
+      session.local &&
+      turn?.type === "turn-changed" &&
+      !game.players.find((player) => player.id === turn.playerId)?.isBot
+    )
       setHandoffPlayer(turn.playerId);
     if (events.some((event) => event.type === "dice-rolled")) playSound("roll");
     else if (events.some((event) => event.type === "cash-changed"))
@@ -555,6 +564,7 @@ export function GameScreen({
 
       if (!mounted.current || movementRun.current !== runId) break;
       setVisibleLogs(job.logs);
+      onMovementComplete?.(job.revision);
       session.transport.reportDiagnostic?.(
         "animation",
         "movement-complete",
@@ -889,6 +899,14 @@ export function GameScreen({
             <span>/{game.config.roundLimit}</span>
           )}
         </div>
+        <div
+          className="random-mode-hint"
+          title="Режим кубиков выбран перед началом партии"
+        >
+          {game.config.randomMode === "balanced"
+            ? "⚖️ Щадящие кубики"
+            : "🎲 Классические кубики"}
+        </div>
         <div className="player-list">
           {game.players.map((player) => (
             <article
@@ -912,7 +930,10 @@ export function GameScreen({
             >
               <div className="player-avatar">{player.token}</div>
               <div>
-                <strong>{displayName(player.id)}</strong>
+                <strong>
+                  {displayName(player.id)}
+                  {player.isBot ? " · Бот" : ""}
+                </strong>
                 <span>
                   {money(player.cash)} ·{" "}
                   {money(calculateNetWorth(game, player.id))}
@@ -1373,6 +1394,9 @@ export function GameScreen({
           />
         )}
         {game.pendingTrade &&
+          !game.players.find(
+            (player) => player.id === game.pendingTrade?.toPlayerId,
+          )?.isBot &&
           (session.local ||
             game.pendingTrade.toPlayerId === session.selfPlayerId) && (
             <TradeResponse

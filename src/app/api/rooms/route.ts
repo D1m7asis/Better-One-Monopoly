@@ -12,6 +12,7 @@ export const runtime = "nodejs";
 const bodySchema = z.object({
   hostName: z.string().trim().min(1).max(20),
   maxPlayers: z.union([
+    z.literal(1),
     z.literal(2),
     z.literal(3),
     z.literal(4),

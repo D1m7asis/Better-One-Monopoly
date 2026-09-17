@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createGame } from "@/game/engine";
+import { botActorId, chooseBotAction } from "@/game/bot";
 import { saveGame } from "@/game/persistence";
 import { LocalTransport } from "@/network/local-transport";
 import {
@@ -12,6 +13,7 @@ import {
 } from "@/network/webrtc-transport";
 import type {
   GameConfig,
+  GameCommand,
   GameEvent,
   GameState,
   PlayerSetup,
@@ -44,10 +46,20 @@ export function GameApp() {
   const [game, setGame] = useState<GameState | null>(null);
   const [events, setEvents] = useState<GameEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [visualPendingRevision, setVisualPendingRevision] = useState<
+    number | null
+  >(null);
 
   useEffect(() => {
     if (!session) return;
     const unsubscribe = session.transport.subscribe((nextGame, nextEvents) => {
+      if (
+        nextEvents.some(
+          (event) =>
+            event.type === "dice-rolled" || event.type === "player-moved",
+        )
+      )
+        setVisualPendingRevision(nextGame.revision);
       session.transport.reportDiagnostic?.(
         "game",
         "state-applied",
@@ -99,6 +111,37 @@ export function GameApp() {
   }, [session]);
 
   useEffect(() => () => session?.transport.close(), [session]);
+
+  useEffect(() => {
+    if (
+      !session ||
+      !game ||
+      session.role === "guest" ||
+      visualPendingRevision !== null
+    )
+      return;
+    const action = chooseBotAction(game);
+    const playerId = botActorId(game);
+    if (!action || !playerId) return;
+    const delay = 700;
+    const timer = window.setTimeout(() => {
+      void session.transport
+        .sendCommand({
+          ...action,
+          commandId: crypto.randomUUID(),
+          playerId,
+          expectedRevision: game.revision,
+        } as GameCommand)
+        .catch((reason) =>
+          setError(
+            reason instanceof Error
+              ? reason.message
+              : "Бот не смог сделать ход.",
+          ),
+        );
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [game, session, visualPendingRevision]);
 
   const startLocal = useCallback(
     (config: GameConfig, players: PlayerSetup[]) => {
@@ -184,6 +227,7 @@ export function GameApp() {
     setGame(null);
     setEvents([]);
     setError(null);
+    setVisualPendingRevision(null);
   }, [session]);
 
   useEffect(() => {
@@ -343,6 +387,11 @@ export function GameApp() {
       error={error}
       setError={setError}
       onLeave={leave}
+      onMovementComplete={(revision) =>
+        setVisualPendingRevision((pending) =>
+          pending !== null && pending <= revision ? null : pending,
+        )
+      }
     />
   );
 }

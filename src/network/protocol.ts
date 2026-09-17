@@ -107,6 +107,7 @@ const playerSchema = z.object({
   doublesInRow: z.number().int().nonnegative(),
   bankrupt: z.boolean(),
   connected: z.boolean(),
+  isBot: z.boolean().optional(),
 });
 
 const gameStateSchema = z.object({
@@ -135,6 +136,7 @@ const gameStateSchema = z.object({
     turnDurationSeconds: z
       .union([z.literal(60), z.literal(90), z.literal(120), z.null()])
       .optional(),
+    randomMode: z.enum(["classic", "balanced"]).optional(),
   }),
   phase: z.enum([
     "awaiting-roll",
