@@ -8,9 +8,17 @@ const unbounded = Unbounded({
   variable: "--font-display",
 });
 
+const vercelHost =
+  process.env.VERCEL_PROJECT_PRODUCTION_URL ?? process.env.VERCEL_URL;
+
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.SITE_URL ||
+      (vercelHost ? `https://${vercelHost}` : "http://localhost:3000"),
+  ),
   title: "Калость Сити",
-  description: "Мемная экономическая настольная игра для 2–6 друзей.",
+  description:
+    "Покупай районы, строй филиалы и собирай аренду. Настольная игра для 2–6 игроков в браузере. Играй за одним экраном, по сети или с ботами.",
 };
 
 export default function RootLayout({

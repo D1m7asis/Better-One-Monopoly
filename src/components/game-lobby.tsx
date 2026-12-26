@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { defaultConfig } from "@/game/engine";
 import { loadGame, loadSavedGames } from "@/game/persistence";
 import type { GameConfig, GameState, PlayerSetup } from "@/game/types";
@@ -113,6 +113,7 @@ export function GameLobby({
   onResumeHost,
   onStartGuest,
 }: GameLobbyProps) {
+  const rules = useRef<HTMLDialogElement>(null);
   const [kind, setKind] = useState<"local" | "online">("local");
   const [players, setPlayers] = useState<2 | 3 | 4 | 5 | 6>(2);
   const [botCount, setBotCount] = useState(0);
@@ -400,45 +401,45 @@ export function GameLobby({
   };
 
   return (
-    <main className="lobby-shell">
+    <main className={profileReady ? "lobby-shell configuring" : "lobby-shell"}>
       {copyNotice && (
         <div className="copy-toast" role="status" aria-live="polite">
           {copyNotice}
         </div>
       )}
-      <section className="brand-panel">
-        <div className="brand-mark">КС</div>
-        <p className="eyebrow">настольная экономика здорового человека</p>
+      <header className="brand-panel">
         <h1>
-          Калость
-          <br />
-          Сити
+          Калость <span>Сити</span>
         </h1>
-        <p className="brand-copy">
-          Покупай странные районы, строй филиалы и выясни, кто сегодня
-          финансовый гений, а кто опять взял кофе в рассрочку.
-        </p>
-        <div className="city-stamp">СЕЗОН 01 · МЕМНЫЙ МЕГАПОЛИС</div>
-        <div className="brand-badges" aria-label="Возможности игры">
-          <span>2–6 игроков</span>
-          <span>без аккаунта</span>
-          <span>автосохранение</span>
-        </div>
-      </section>
+        <p>Покупай районы, собирай аренду, разоряй друзей.</p>
+      </header>
 
       <section className="setup-card" aria-labelledby="setup-title">
         {!profileReady ? (
           <div className="welcome-step">
-            <p className="eyebrow">
-              {activeInvitation ? "Вас уже ждут" : "Добро пожаловать"}
-            </p>
-            <h2 id="setup-title">Как тебя записать в капиталисты?</h2>
+            <div className="ticket-header">
+              <span>{activeInvitation ? "Приглашение" : "Билет в город"}</span>
+              <span>2–6 игроков</span>
+            </div>
+            <h2 id="setup-title">
+              {activeInvitation ? "Тебя уже ждут!" : "Как тебя зовут?"}
+            </h2>
             <p className="setup-hint">
               {activeInvitation
-                ? `Сначала выбери имя — затем войдём в комнату ${activeInvitation.roomId}.`
-                : "Ник увидят другие игроки. Можно придумать свой или довериться кубику."}
+                ? `Выбери ник для комнаты ${activeInvitation.roomId}.`
+                : "Придумай ник или доверь выбор кубику."}
             </p>
             <div className="nickname-composer">
+              <input
+                aria-label="Ваш ник"
+                value={profileName}
+                maxLength={20}
+                placeholder={suggestedName}
+                onChange={(event) => setProfileName(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") confirmProfile();
+                }}
+              />
               <button
                 className="nickname-die"
                 type="button"
@@ -446,34 +447,64 @@ export function GameLobby({
                 aria-label="Выбрать случайный ник"
                 title="Ещё один случайный ник"
               >
-                🎲
+                <svg
+                  width="32"
+                  height="32"
+                  viewBox="0 0 32 32"
+                  aria-hidden="true"
+                >
+                  <rect
+                    x="4"
+                    y="4"
+                    width="24"
+                    height="24"
+                    rx="6"
+                    fill="white"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                  />
+                  <path
+                    stroke="currentColor"
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                    d="M10.5 10.5h0m11 0h0M16 16h0m-5.5 5.5h0m11 0h0"
+                  />
+                </svg>
               </button>
-              <label>
-                <span>Ваш ник</span>
-                <input
-                  value={profileName}
-                  maxLength={20}
-                  autoFocus
-                  placeholder={suggestedName}
-                  onChange={(event) => setProfileName(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") confirmProfile();
-                  }}
-                />
-              </label>
-            </div>
-            <div className="welcome-perks" aria-label="Особенности партии">
-              <span>⚡ Без регистрации</span>
-              <span>💾 Автосохранение</span>
-              <span>🎭 24 нелепых ника</span>
             </div>
             <button className="primary-button" onClick={confirmProfile}>
-              {activeInvitation ? "Продолжить к приглашению" : "Начать"}{" "}
-              <span>→</span>
+              {activeInvitation ? "Продолжить к приглашению" : "Начать"}
+              <span aria-hidden="true">→</span>
             </button>
-            <p className="nickname-preview">
-              Если оставить поле пустым, станешь: <b>{suggestedName}</b>
-            </p>
+            <div className="ticket-footer">
+              <span>С друзьями или ботами</span>
+              <button type="button" onClick={() => rules.current?.showModal()}>
+                Как играть?
+              </button>
+            </div>
+            <dialog className="rules" ref={rules} aria-labelledby="rules-title">
+              <h2 id="rules-title">Как играть</h2>
+              <p>
+                Собери от 2 до 6 игроков за одним экраном или создай комнату по
+                сети. Свободные места можно отдать ботам.
+              </p>
+              <p>
+                <b>В свой ход</b> брось кубики. Попал на свободный участок? Купи
+                его или отправь на аукцион. На чужом придётся заплатить аренду.
+              </p>
+              <p>
+                <b>Собери все участки одного цвета,</b> чтобы строить филиалы и
+                получать больше аренды. Недостающий участок можно выменять у
+                соседа.
+              </p>
+              <p>
+                <b>В полной партии</b> побеждает последний, кто не обанкротился.
+                В быстрой — тот, у кого больше капитала после последнего раунда.
+              </p>
+              <form method="dialog">
+                <button className="primary-button">Понятно</button>
+              </form>
+            </dialog>
           </div>
         ) : (
           <>
@@ -485,16 +516,18 @@ export function GameLobby({
                 Сменить ник
               </button>
             </div>
-            <div className="lobby-tabs" role="tablist">
+            <div className="lobby-tabs" role="group" aria-label="Способ игры">
               <button
                 className={kind === "local" ? "active" : ""}
+                aria-pressed={kind === "local"}
                 onClick={() => setKind("local")}
               >
                 <i aria-hidden="true" />
-                На одном ПК
+                За одним экраном
               </button>
               <button
                 className={kind === "online" ? "active" : ""}
+                aria-pressed={kind === "online"}
                 onClick={() => setKind("online")}
               >
                 <i aria-hidden="true" />
@@ -586,6 +619,7 @@ export function GameLobby({
                       className={
                         mode === "full" ? "mode-card active" : "mode-card"
                       }
+                      aria-pressed={mode === "full"}
                       onClick={() => setMode("full")}
                     >
                       <strong>До последнего</strong>
@@ -595,6 +629,7 @@ export function GameLobby({
                       className={
                         mode === "quick" ? "mode-card active" : "mode-card"
                       }
+                      aria-pressed={mode === "quick"}
                       onClick={() => setMode("quick")}
                     >
                       <strong>Быстрый замес</strong>
@@ -610,6 +645,7 @@ export function GameLobby({
                         <button
                           key={limit}
                           className={roundLimit === limit ? "active" : ""}
+                          aria-pressed={roundLimit === limit}
                           onClick={() => setRoundLimit(limit as 20 | 30 | 40)}
                         >
                           {limit}
@@ -625,6 +661,7 @@ export function GameLobby({
                       <button
                         key={seconds ?? "none"}
                         className={turnDuration === seconds ? "active" : ""}
+                        aria-pressed={turnDuration === seconds}
                         onClick={() => setTurnDuration(seconds)}
                       >
                         {seconds ? `${seconds} сек` : "Без таймера"}

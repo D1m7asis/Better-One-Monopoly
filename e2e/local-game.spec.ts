@@ -172,6 +172,30 @@ test("chooses a profile before setup and can randomize the placeholder", async (
   ).toBeVisible();
 });
 
+test("opens the rules and plays a turn on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const start = page.getByRole("button", { name: /^начать/i });
+  await expect(start).toBeInViewport({ ratio: 1 });
+  const help = page.getByRole("button", { name: "Как играть?" });
+  await help.click();
+  const rules = page.getByRole("dialog", { name: "Как играть" });
+  await expect(rules).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(rules).toBeHidden();
+  await expect(help).toBeFocused();
+  await start.click();
+  await page.getByRole("button", { name: /играть локально/i }).click();
+  await expect(page.getByLabel("Игровое поле")).toBeInViewport({ ratio: 0.99 });
+  const roll = page.getByRole("button", { name: /бросить кубики/i });
+  await expect(roll).toBeInViewport({ ratio: 1 });
+  await roll.click();
+  await expect(page.locator(".event-log")).toContainText("выбросил");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+});
+
 test("recovers from an expired invitation into the online lobby", async ({
   page,
 }) => {
@@ -621,6 +645,9 @@ test("keeps the board and main action visible at desktop target sizes", async ({
     await expect(
       page.getByRole("button", { name: /бросить кубики/i }),
     ).toBeVisible();
+    await expect(page.getByLabel("Игровое поле")).toBeInViewport({
+      ratio: 0.99,
+    });
     const metrics = await page.evaluate(() => ({
       height: document.documentElement.scrollHeight,
       viewport: window.innerHeight,

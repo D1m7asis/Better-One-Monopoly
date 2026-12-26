@@ -69,7 +69,6 @@ export async function POST(
     serverAt: Date.now(),
   };
   await pushDiagnostic(room.id, diagnostic);
-  console.info("kalost-diagnostic", JSON.stringify(diagnostic));
   return NextResponse.json({ ok: true });
 }
 

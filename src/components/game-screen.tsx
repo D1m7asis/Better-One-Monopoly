@@ -340,6 +340,7 @@ export function GameScreen({
   const [movingPlayerId, setMovingPlayerId] = useState<string | null>(null);
   const [landedTile, setLandedTile] = useState<number | null>(null);
   const [rolling, setRolling] = useState(false);
+  const boardWrap = useRef<HTMLElement>(null);
   const movementRun = useRef(0);
   const animatedRevision = useRef(-1);
   const movementQueue = useRef<MovementJob[]>([]);
@@ -403,6 +404,10 @@ export function GameScreen({
     const alias = aliases[playerId]?.trim();
     return `${player?.name ?? "Игрок"}${alias ? ` (${alias})` : ""}`;
   };
+
+  useEffect(() => {
+    boardWrap.current?.scrollIntoView?.({ block: "start" });
+  }, []);
 
   useEffect(() => {
     try {
@@ -586,12 +591,16 @@ export function GameScreen({
           expectedRevision: current.revision,
         });
       }
+
+      // A new roll can arrive while the landing highlight is fading.
+      if (!movementQueue.current.length) {
+        setMovingPlayerId(null);
+        await wait(300);
+        setLandedTile(null);
+      }
     }
 
     if (mounted.current && movementRun.current === runId) {
-      setMovingPlayerId(null);
-      await wait(300);
-      setLandedTile(null);
       const current = latestGame.current;
       setDisplayPositions(
         Object.fromEntries(
@@ -1021,7 +1030,7 @@ export function GameScreen({
         </div>
       </aside>
 
-      <section className="board-wrap">
+      <section ref={boardWrap} className="board-wrap">
         <div className="board-viewport">
           <div
             className={`board${movingPlayerId ? " following-token" : ""}${tradeMode ? " trade-mode" : ""}`}
