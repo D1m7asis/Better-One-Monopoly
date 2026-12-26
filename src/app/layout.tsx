@@ -16,7 +16,7 @@ export const metadata: Metadata = {
     process.env.SITE_URL ||
       (vercelHost ? `https://${vercelHost}` : "http://localhost:3000"),
   ),
-  title: "Калость Сити",
+  title: "Better One Monopoly",
   description:
     "Покупай районы, строй филиалы и собирай аренду. Настольная игра для 2–6 игроков в браузере. Играй за одним экраном, по сети или с ботами.",
 };

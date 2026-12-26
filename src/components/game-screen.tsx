@@ -891,7 +891,7 @@ export function GameScreen({
             onClick={() => setExitConfirm(true)}
             aria-label="Вернуться в меню"
           >
-            КС
+            B1
           </button>
           <button
             className="settings-button"
@@ -1057,8 +1057,8 @@ export function GameScreen({
             <OwnershipBands game={game} labelFor={displayName} />
             <div className="board-center">
               <div className="center-brand">
-                <span>КАЛОСТЬ</span>
-                <strong>СИТИ</strong>
+                <span>BETTER ONE</span>
+                <strong>MONOPOLY</strong>
                 <em>
                   {game.config.mode === "quick"
                     ? "быстрый замес"

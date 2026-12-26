@@ -56,9 +56,10 @@ button {
 }
 .brand-panel h1 {
   font:
-    900 min(7.3vw, 11svh)/0.9 var(--font-display),
+    900 min(6.25vw, 10svh)/0.95 var(--font-display),
     sans-serif;
-  letter-spacing: -0.065em;
+  letter-spacing: -0.045em;
+  word-spacing: 0.12em;
   text-transform: uppercase;
   -webkit-text-stroke: 0.07em #160b25;
   paint-order: stroke fill;
@@ -68,6 +69,7 @@ button {
 .brand-panel h1 span {
   display: block;
   color: var(--acid);
+  font-size: 0.86em;
 }
 .brand-panel h1 span::before,
 .brand-panel h1 span::after {
@@ -1116,6 +1118,7 @@ button {
   font-family: var(--font-display), sans-serif;
 }
 .center-brand span {
+  white-space: nowrap;
   padding: 6px 9px;
   background: var(--hot);
   color: white;
@@ -2599,7 +2602,7 @@ button {
     transform: none;
   }
   .brand-panel h1 {
-    font-size: min(11.5vw, 8svh);
+    font-size: min(10.4vw, 7.6svh);
     transform: rotate(-5deg) skew(-6deg);
   }
   .brand-panel p {
@@ -2618,7 +2621,7 @@ button {
     padding: 24px 0;
   }
   .configuring h1 {
-    font-size: clamp(1.4rem, 6vw, 2rem);
+    font-size: min(5vw, 2rem);
   }
   .configuring h1 span {
     display: inline;
@@ -2848,12 +2851,16 @@ button {
     gap: 7px;
   }
   .center-brand {
-    gap: 5px;
+    column-gap: 5px;
+    row-gap: 3px;
+    flex-wrap: wrap;
   }
   .center-brand span {
     padding: 3px 5px;
   }
   .center-brand em {
+    flex-basis: 100%;
+    text-align: right;
     letter-spacing: 0;
     font-size: 0.47rem;
   }

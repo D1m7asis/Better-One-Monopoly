@@ -240,7 +240,7 @@ export function GameApp() {
           name: "start_local_game",
           title: "Начать локальную партию",
           description:
-            "Создаёт и открывает локальную партию Калость Сити для 2–6 игроков.",
+            "Создаёт и открывает локальную партию Better One Monopoly для 2–6 игроков.",
           inputSchema: {
             type: "object",
             properties: {
@@ -366,7 +366,7 @@ export function GameApp() {
     }
     return (
       <main className="connecting-screen">
-        <div className="brand-mark">КС</div>
+        <div className="brand-mark">B1</div>
         <div className="connecting-spinner" />
         <h1>Строим P2P-мост</h1>
         <p>
@@ -449,7 +449,7 @@ function GuestWaitingRoom({
 
   return (
     <main className="connecting-screen waiting-screen">
-      <div className="brand-mark">КС</div>
+      <div className="brand-mark">B1</div>
       <div className={`connection-orb ${connectionState}`} aria-hidden="true">
         {connectionState === "connected" ? "✓" : "⋯"}
       </div>

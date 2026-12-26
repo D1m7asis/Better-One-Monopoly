@@ -175,6 +175,10 @@ test("chooses a profile before setup and can randomize the placeholder", async (
 test("opens the rules and plays a turn on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
+  await expect(page).toHaveTitle("Better One Monopoly");
+  await expect(
+    page.getByRole("heading", { name: "Better One Monopoly" }),
+  ).toBeInViewport({ ratio: 1 });
   const start = page.getByRole("button", { name: /^начать/i });
   await expect(start).toBeInViewport({ ratio: 1 });
   const help = page.getByRole("button", { name: "Как играть?" });

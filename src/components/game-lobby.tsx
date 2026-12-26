@@ -408,8 +408,8 @@ export function GameLobby({
         </div>
       )}
       <header className="brand-panel">
-        <h1>
-          Калость <span>Сити</span>
+        <h1 aria-label="Better One Monopoly">
+          Better One <span>Monopoly</span>
         </h1>
         <p>Покупай районы, собирай аренду, разоряй друзей.</p>
       </header>
