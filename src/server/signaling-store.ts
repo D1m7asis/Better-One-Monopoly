@@ -57,18 +57,15 @@ const memoryRooms = memoryStore.rooms;
 const memorySignals = memoryStore.signals;
 const memoryDiagnostics = memoryStore.diagnostics;
 
-const redisUrl =
-  process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
-const redisToken =
-  process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
+const credentials = [
+  [process.env.UPSTASH_REDIS_REST_URL, process.env.UPSTASH_REDIS_REST_TOKEN],
+  [process.env.UPSTASH_KV_REST_API_URL, process.env.UPSTASH_KV_REST_API_TOKEN],
+  [process.env.KV_REST_API_URL, process.env.KV_REST_API_TOKEN],
+].find(([url, token]) => url && token);
 
-const redis =
-  redisUrl && redisToken
-    ? new Redis({
-        url: redisUrl,
-        token: redisToken,
-      })
-    : null;
+const redis = credentials
+  ? new Redis({ url: credentials[0], token: credentials[1] })
+  : null;
 
 const roomKey = (id: string) => `kalost:room:${id}`;
 const signalKey = (id: string, peerId: string) =>

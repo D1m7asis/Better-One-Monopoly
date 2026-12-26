@@ -67,6 +67,8 @@ pnpm start -H 127.0.0.1 -p 3000
 | Общая база Upstash Redis     | `UPSTASH_REDIS_REST_URL` и `UPSTASH_REDIS_REST_TOKEN` или пара `KV_REST_API_URL` и `KV_REST_API_TOKEN` |
 | Ретранслятор Cloudflare TURN | `CLOUDFLARE_TURN_KEY_ID` и `CLOUDFLARE_TURN_API_TOKEN`                                                 |
 
+Для Redis используется первая заполненная пара в таком порядке — стандартная Upstash, Vercel с префиксом `UPSTASH` (`UPSTASH_KV_REST_API_URL` и `UPSTASH_KV_REST_API_TOKEN`), затем Vercel без префикса (`KV_*`).
+
 Записи комнаты, очереди сигналов и диагностика в Redis имеют TTL один час. Активность может продлевать срок. Временные данные доступа к TURN выдаются на шесть часов. Без TURN используется Cloudflare STUN, и в некоторых сетях прямое соединение может не установиться.
 
 Код комнаты тоже подходит для входа. Не публикуй активные коды, ссылки приглашений, содержимое хранилища браузера и полные сетевые логи.
