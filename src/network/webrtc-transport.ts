@@ -304,21 +304,23 @@ export class HostP2PTransport extends BaseP2PTransport {
   }
 
   private async createConnection(peerId: string) {
+    const previous = this.connections.get(peerId);
+    const iceConfig = await this.getIceConfig(this.credentials);
+    // The roster and the guest's ready signal can trigger the same offer.
+    if (this.stopped || this.connections.get(peerId) !== previous) return;
     this.reportDiagnostic(
       "transport",
       "connection-attempt",
       {
         peerId,
-        attemptAfterState:
-          this.connections.get(peerId)?.connectionState ?? "none",
+        attemptAfterState: previous?.connectionState ?? "none",
       },
       this.game.revision,
     );
-    const iceConfig = await this.getIceConfig(this.credentials);
     const previousTimer = this.negotiationTimers.get(peerId);
     if (previousTimer) clearTimeout(previousTimer);
     this.candidateQueues.delete(peerId);
-    this.connections.get(peerId)?.close();
+    previous?.close();
     const connection = new RTCPeerConnection(iceConfig);
     const channel = connection.createDataChannel("kalost-game", {
       ordered: true,

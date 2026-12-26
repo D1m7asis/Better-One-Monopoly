@@ -483,6 +483,8 @@ test("connects two browsers through a P2P room", async ({ page, context }) => {
   const invite = await page.evaluate(() => navigator.clipboard.readText());
 
   const guest = await context.newPage();
+  const guestErrors: string[] = [];
+  guest.on("pageerror", (error) => guestErrors.push(error.message));
   await openSetup(guest, invite, "Жмых");
   await guest.getByRole("button", { name: /войти в комнату/i }).click();
   await expect(page.getByText("Жмых")).toBeVisible();
@@ -492,6 +494,7 @@ test("connects two browsers through a P2P room", async ({ page, context }) => {
     timeout: 20_000,
   });
 
+  expect(guestErrors).toEqual([]);
   await guest.reload();
   await guest
     .getByRole("button", { name: /продолжить к приглашению/i })

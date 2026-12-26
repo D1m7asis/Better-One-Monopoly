@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { defaultConfig } from "@/game/engine";
 import { loadGame, loadSavedGames } from "@/game/persistence";
 import type { GameConfig, GameState, PlayerSetup } from "@/game/types";
@@ -146,21 +146,18 @@ export function GameLobby({
   const [profileReady, setProfileReady] = useState(false);
   const [profileName, setProfileName] = useState("");
   const [suggestedName, setSuggestedName] = useState(NICKNAME_PRESETS[0]);
-  const invitation = useMemo(() => {
-    if (typeof window === "undefined") return null;
-    const params = new URLSearchParams(window.location.search);
-    const roomId = params.get("room")?.trim().toUpperCase();
-    if (!roomId) return null;
-    return {
-      roomId,
-      inviteToken: params.get("invite") ?? undefined,
-    } satisfies Invitation;
-  }, []);
   const [activeInvitation, setActiveInvitation] = useState<Invitation | null>(
-    invitation,
+    null,
   );
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const roomId = params.get("room")?.trim().toUpperCase();
+    if (roomId)
+      setActiveInvitation({
+        roomId,
+        inviteToken: params.get("invite") ?? undefined,
+      });
     const savedName = localStorage.getItem("kalost-profile-name")?.trim();
     if (savedName) setSuggestedName(savedName.slice(0, 20));
   }, []);
